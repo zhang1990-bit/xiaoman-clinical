@@ -1,5 +1,7 @@
 package dev.xiaoman.app.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -28,6 +30,14 @@ fun MoreScreen(graph: AppGraph, onOpen: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var report by remember { mutableStateOf<AppGraph.CleanupReport?>(null) }
     var backupLine by remember { mutableStateOf("") }
+    var exportLine by remember { mutableStateOf(graph.recordExporter.describe()) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            graph.recordExporter.setTree(uri)
+            exportLine = graph.recordExporter.describe()
+        }
+    }
     var cleaning by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -51,6 +61,7 @@ fun MoreScreen(graph: AppGraph, onOpen: (String) -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
             Group {
+                Entry("记录保存位置", exportLine) { showExportDialog = true }
                 Entry("本地备份", backupLine.ifBlank { "每天自动存一份，保留 7 天" }, danger = false) {}
             }
             Spacer(Modifier.height(12.dp))
@@ -71,6 +82,38 @@ fun MoreScreen(graph: AppGraph, onOpen: (String) -> Unit) {
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
+    }
+
+    if (showExportDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = { Text("手术记录存到哪") },
+            text = {
+                Column {
+                    Text("现在：$exportLine", fontSize = 12.5.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "选一个文件夹后，以后每份记录都直接写进去（可以是根目录下自己建的「手术txt」）。不选则默认放 Download/手术txt。",
+                        fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        onClick = {
+                            graph.recordExporter.setTree(null)
+                            exportLine = graph.recordExporter.describe()
+                            showExportDialog = false
+                        },
+                        contentPadding = PaddingValues(horizontal = 0.dp),
+                    ) { Text("恢复默认", fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExportDialog = false
+                    folderPicker.launch(null)
+                }) { Text("选择文件夹") }
+            },
+            dismissButton = { TextButton(onClick = { showExportDialog = false }) { Text("关闭") } },
+        )
     }
 
     report?.let { preview ->

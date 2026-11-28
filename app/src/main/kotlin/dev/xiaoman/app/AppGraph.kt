@@ -106,11 +106,11 @@ class AppGraph(context: Context, private val llm: LlmClientFactory = LlmClients.
     /** Generated surgical records and the user's own templates. */
     val recordsDir = File(externalRoot, "records")
     val templatesDir = File(externalRoot, "surgical-templates")
-    /** 手术记录写完后再发一份到 Download/手术txt，方便直接找。 */
-    private val recordPublisher by lazy { PublicRecordPublisher(app) }
+    /** 手术记录的落地位置：默认 Download/手术txt，用户可用 SAF 指定任意目录。 */
+    val recordExporter by lazy { RecordExporter(app) }
 
     val recordStore by lazy {
-        FileRecordStore(recordsDir, templatesDir, publish = { name, content -> recordPublisher.publish(name, content) })
+        FileRecordStore(recordsDir, templatesDir, publish = { name, content -> recordExporter.save(name, content) })
     }
 
     val taskScheduler by lazy { TaskDigestScheduler(app, taskStore, notifier) }
