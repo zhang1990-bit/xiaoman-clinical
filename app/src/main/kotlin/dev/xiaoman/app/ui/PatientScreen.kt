@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +47,8 @@ fun PatientScreen(graph: AppGraph, initialPatientId: String? = null, onConsumed:
     var showArchive by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("all") }
     var selected by remember { mutableStateOf<Patient?>(null) }
+    // 列表的滚动位置放在这一层：进详情时列表会被拆掉，拆掉就丢位置了。
+    val listState = rememberLazyListState()
     var loaded by remember { mutableStateOf(false) }
 
     val uiScope = rememberCoroutineScope()
@@ -157,16 +160,22 @@ fun PatientScreen(graph: AppGraph, initialPatientId: String? = null, onConsumed:
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(11.dp)).padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                SegButton("当前住院 ${inHospital.size}", !showArchive, Modifier.weight(1f)) { showArchive = false }
-                SegButton("归档 ${archived.size}", showArchive, Modifier.weight(1f)) { showArchive = true }
+                SegButton("当前住院 ${inHospital.size}", !showArchive, Modifier.weight(1f)) {
+                    showArchive = false
+                    uiScope.launch { listState.scrollToItem(0) }
+                }
+                SegButton("归档 ${archived.size}", showArchive, Modifier.weight(1f)) {
+                    showArchive = true
+                    uiScope.launch { listState.scrollToItem(0) }
+                }
             }
             if (!showArchive) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChipMini("全部", filter == "all") { filter = "all" }
-                    FilterChipMini("术前", filter == "pre") { filter = "pre" }
-                    FilterChipMini("术后", filter == "post") { filter = "post" }
-                    FilterChipMini("有缺口", filter == "warn") { filter = "warn" }
+                    FilterChipMini("全部", filter == "all") { filter = "all"; uiScope.launch { listState.scrollToItem(0) } }
+                    FilterChipMini("术前", filter == "pre") { filter = "pre"; uiScope.launch { listState.scrollToItem(0) } }
+                    FilterChipMini("术后", filter == "post") { filter = "post"; uiScope.launch { listState.scrollToItem(0) } }
+                    FilterChipMini("有缺口", filter == "warn") { filter = "warn"; uiScope.launch { listState.scrollToItem(0) } }
                 }
             }
         }
@@ -179,6 +188,7 @@ fun PatientScreen(graph: AppGraph, initialPatientId: String? = null, onConsumed:
             }
         } else {
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

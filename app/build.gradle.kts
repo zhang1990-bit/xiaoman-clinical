@@ -39,8 +39,8 @@ android {
         applicationId = "dev.xiaoman.app"
         minSdk = 30
         targetSdk = 35
-        versionCode = 38
-        versionName = "1.24.0"
+        versionCode = 39
+        versionName = "1.24.1"
     }
     buildTypes {
         release {
