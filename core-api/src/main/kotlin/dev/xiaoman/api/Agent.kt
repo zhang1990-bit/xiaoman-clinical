@@ -37,6 +37,10 @@ fun interface AgentListener {
 /** Answers [Action.AskUser] questions; the app routes this to the chat input. */
 fun interface UserChannel {
     suspend fun ask(taskId: String, question: String, takeover: Boolean): String
+
+    /** 带可点选项的提问；默认忽略选项退回 [ask]，不实现也不会坏。 */
+    suspend fun ask(taskId: String, question: String, takeover: Boolean, options: List<String>): String =
+        ask(taskId, question, takeover)
 }
 
 data class AgentConfig(

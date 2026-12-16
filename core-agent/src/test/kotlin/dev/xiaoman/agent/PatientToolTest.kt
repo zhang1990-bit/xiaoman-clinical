@@ -243,6 +243,20 @@ class PatientToolTest {
     }
 
     @Test
+    fun askUserReturnsThePickedOption() = runTest {
+        val h = Harness(users = FakeUsers("确认关闭"))
+        h.chat.tools(
+            ToolCall("c1", AgentTools.ASK_USER, """{"question":"44床和34床的止疼治疗，确认关闭吗？","options":["确认关闭","先不关"]}"""),
+        ).reply("已关闭")
+
+        h.agent.handle("结束待办", h.events, h.stop)
+
+        val result = h.chat.requests.last().messages.last().text
+        assertTrue("确认关闭" in result, result)
+        assertTrue("\"answer\"" in result, result)
+    }
+
+    @Test
     fun archiveMovesPatientOutOfTheList() = runTest {
         val h = Harness()
         h.chat.tools(ToolCall("c1", AgentTools.PATIENT_UPDATE, """{"bed":"12","name":"李xx"}"""))

@@ -30,6 +30,7 @@ object AgentTools {
     const val PATIENT_ARCHIVE = "patient_archive"
     const val PATIENT_ADMIT = "patient_admit"
     const val DAY_CLOSE = "day_close"
+    const val ASK_USER = "ask_user"
     const val RECORD_LIST = "record_list"
     const val RECORD_READ = "record_read"
 
@@ -188,6 +189,17 @@ object AgentTools {
                 listOf("title", "content"),
                 "title" to str("文件名主体，如 20261118_开腹肝癌切除；不要带 .txt"),
                 "content" to str("手术记录正文，段落之间用一个空行分隔"),
+            ),
+        ),
+        ToolSpec(
+            ASK_USER,
+            "需要用户确认或二选一时用这个，弹出可点的选项，比在文字里问「可以吗」快。"
+                + "question 一句话说清要确认什么；options 给 2-4 个短选项，第一个是推荐的默认动作。"
+                + "工具会阻塞到用户点了或打字回答，返回他的答案。",
+            schema(
+                listOf("question"),
+                "question" to str("要问什么，如「44床和34床的止疼治疗，确认关闭吗？」"),
+                "options" to arr("可点选项，2-4 个短句", str("选项文字")),
             ),
         ),
         ToolSpec(

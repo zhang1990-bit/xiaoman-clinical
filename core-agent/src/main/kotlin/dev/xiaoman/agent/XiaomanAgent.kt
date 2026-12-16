@@ -47,7 +47,7 @@ class XiaomanAgent(
     private val memory: MemoryStore,
     private val skills: SkillRepository,
     sentinel: Sentinel,
-    users: UserChannel,
+    private val users: UserChannel,
     private val reminders: ReminderScheduler,
     private val config: AgentConfig = AgentConfig(),
     private val persona: String = Prompts.DEFAULT_PERSONA,
@@ -103,6 +103,7 @@ class XiaomanAgent(
             roster = roster,
             records = records,
             patients = patients,
+            users = users,
         )
         try {
             restoreHistoryOnce()

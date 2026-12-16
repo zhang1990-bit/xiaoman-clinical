@@ -37,7 +37,14 @@ data class SessionTexts(
     val denied: (String) -> String = { "已拒绝：$it" },
 )
 
-class PendingQuestion(val id: Long, val taskId: String, val question: String, val takeover: Boolean) {
+class PendingQuestion(
+    val id: Long,
+    val taskId: String,
+    val question: String,
+    val takeover: Boolean,
+    /** 可点的选项；空则只能手打答案。 */
+    val options: List<String> = emptyList(),
+) {
     internal val answer = CompletableDeferred<String>()
 }
 
@@ -193,8 +200,11 @@ class AgentSession(
         pending.answer.complete(answer)
     }
 
-    override suspend fun ask(taskId: String, question: String, takeover: Boolean): String {
-        val pending = PendingQuestion(ids.incrementAndGet(), taskId, question, takeover)
+    override suspend fun ask(taskId: String, question: String, takeover: Boolean): String =
+        ask(taskId, question, takeover, emptyList())
+
+    override suspend fun ask(taskId: String, question: String, takeover: Boolean, options: List<String>): String {
+        val pending = PendingQuestion(ids.incrementAndGet(), taskId, question, takeover, options)
         if (stopSignal.stopped) return texts.stopped
         _question.value = pending
         try {

@@ -152,6 +152,12 @@ fun ChatScreen(graph: AppGraph, onOpenSettings: () -> Unit) {
             ApprovalCard(approval!!, session)
         } else {
             if (busy) TaskStatus(status ?: "正在想办法…", session::stop)
+            // 让小满能问出可点的选择：问题 + 选项按钮，点一下就是回答
+            question?.let { q ->
+                if (q.options.isNotEmpty()) {
+                    QuestionBar(q.question, q.options) { opt -> submitTurn(opt, emptyList()) }
+                }
+            }
             ChatInput(
                 text = draft,
                 onChange = { draft = it },
@@ -360,5 +366,39 @@ private fun ChatHero() {
             "说完就记下，明天早上它会提醒你。",
             fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+
+/** 提问 + 可点选项。点一下就当作回答发出去，不用打字。 */
+@Composable
+private fun QuestionBar(question: String, options: List<String>, onPick: (String) -> Unit) {
+    Surface(
+        color = Color(0xFFE6F4F1),
+        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp)) {
+            Text(question, fontSize = 13.sp, color = Color(0xFF16202C), fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                options.forEachIndexed { index, option ->
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (index == 0) Color(0xFF0E7A6B) else Color.White,
+                        border = if (index == 0) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB9D8D2)),
+                        modifier = Modifier.clickable { onPick(option) },
+                    ) {
+                        Text(
+                            option,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (index == 0) Color.White else Color(0xFF0E7A6B),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }

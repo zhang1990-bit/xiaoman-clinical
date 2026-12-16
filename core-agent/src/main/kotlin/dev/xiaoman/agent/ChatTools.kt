@@ -30,6 +30,7 @@ import dev.xiaoman.api.TaskRule
 import dev.xiaoman.api.TaskRuleKind
 import dev.xiaoman.api.TaskState
 import dev.xiaoman.api.TaskStore
+import dev.xiaoman.api.UserChannel
 import dev.xiaoman.api.ToolCall
 import dev.xiaoman.api.ToolProvider
 import dev.xiaoman.api.toDateOrNull
@@ -74,6 +75,8 @@ internal class ChatTools(
     private val records: RecordStore? = null,
     /** 患者档案；null 时不提供 patient_* 三个工具。 */
     private val patients: PatientStore? = null,
+    /** 向用户提问的通道；null 时不提供 ask_user。 */
+    private val users: UserChannel? = null,
 ) {
     suspend fun execute(call: ToolCall, taskId: String, emit: (AgentEvent) -> Unit): String = try {
         val args = parseArgs(call.argumentsJson)
@@ -99,6 +102,7 @@ internal class ChatTools(
             AgentTools.PATIENT_ARCHIVE -> patientArchive(args)
             AgentTools.PATIENT_ADMIT -> patientAdmit(args)
             AgentTools.DAY_CLOSE -> dayClose(args)
+            AgentTools.ASK_USER -> askUser(args, taskId)
             AgentTools.PHONE_TASK -> if (phoneTasks) phone(args) else error("这里不能操作手机，请用其他工具或告诉用户自己操作")
             else -> external(call, taskId, emit)
         }
@@ -925,6 +929,21 @@ internal class ChatTools(
             put("id", archived.id)
             put("line", "${archived.bed}床 ${archived.name} 已归档（$reason）")
             put("hint", "归档后可恢复；如需彻底删除要用「完成病案首页」")
+        }.toString()
+    }
+
+    /** 弹可点选项的提问，阻塞到用户点了或打字回答。 */
+    private suspend fun askUser(args: JsonObject, taskId: String): String {
+        val channel = users ?: return error("当前不能向用户提问")
+        val question = required(args, "question").trim()
+        val options = (args["options"] as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.content?.trim()?.takeIf { s -> s.isNotEmpty() } }
+            .orEmpty()
+            .take(5)
+        val answer = channel.ask(taskId, question, false, options)
+        return buildJsonObject {
+            put("ok", true)
+            put("answer", answer)
         }.toString()
     }
 
