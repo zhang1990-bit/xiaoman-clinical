@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -21,8 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Context
 import dev.xiaoman.app.AppGraph
+import dev.xiaoman.api.CareTask
 import dev.xiaoman.api.Patient
+import dev.xiaoman.api.TaskState
+import dev.xiaoman.api.bedRankOf
 import dev.xiaoman.api.Workbench
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**
@@ -38,10 +43,16 @@ fun WorkbenchScreen(graph: AppGraph, onOpenPatient: (String) -> Unit) {
     var collapsed by remember { mutableStateOf(prefs.getStringSet("collapsed", emptySet())?.toSet().orEmpty()) }
     var expandedKinds by rememberSaveable { mutableStateOf(emptySet<String>()) }
     var patients by remember { mutableStateOf<List<Patient>>(emptyList()) }
-    var tasks by remember { mutableStateOf<List<dev.xiaoman.api.CareTask>>(emptyList()) }
-    LaunchedEffect(Unit) {
+    var tasks by remember { mutableStateOf<List<CareTask>>(emptyList()) }
+    val uiScope = rememberCoroutineScope()
+    suspend fun reload() {
         patients = graph.patientStore.all()
         tasks = graph.taskStore.all()
+    }
+    LaunchedEffect(Unit) { reload() }
+    val dueToday = remember(tasks) {
+        tasks.filter { it.state != TaskState.DONE && it.isDue(today) }
+            .sortedWith(compareBy({ it.bedRankOf() }, { it.item }))
     }
     val board = remember(patients, tasks) { Workbench.build(patients, tasks, today) }
 
@@ -67,6 +78,13 @@ fun WorkbenchScreen(graph: AppGraph, onOpenPatient: (String) -> Unit) {
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item(key = "today-all") {
+                TodayTodoCard(
+                    tasks = dueToday,
+                    onOpen = { id -> onOpenPatient(id) },
+                    onComplete = { id -> uiScope.launch { graph.completeTaskFromPatientPage(id); reload() } },
+                )
+            }
             Workbench.Kind.entries.forEach { kind ->
                 item(key = kind.name) {
                     BucketCard(
@@ -182,6 +200,72 @@ private fun BucketCard(
                             if (expanded) "收起" else "还有 ${entries.size - 4} 人 · 点这里全部展开",
                             fontSize = 11.sp, color = fg, fontWeight = FontWeight.Medium,
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/**
+ * 今日待办一览：今天到期的所有提醒，不分类，按床号排。
+ * 点行 → 患者详情；点「完成」→ 等同详情里点已完成（带全部副作用）。
+ */
+@Composable
+private fun TodayTodoCard(tasks: List<CareTask>, onOpen: (String) -> Unit, onComplete: (String) -> Unit) {
+    val fg = Color(0xFF0E7A6B)
+    val bg = Color(0xFFE6F4F1)
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 13.dp, end = 13.dp, top = 12.dp, bottom = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(shape = RoundedCornerShape(999.dp), color = fg, modifier = Modifier.size(7.dp)) { Box(Modifier) }
+                Spacer(Modifier.width(9.dp))
+                Text("今日待办一览", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text("${tasks.size} 条", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (tasks.isEmpty()) {
+                Text(
+                    "今天没有待办",
+                    fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 13.dp, end = 13.dp, bottom = 12.dp),
+                )
+            } else {
+                tasks.forEachIndexed { index, t ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable { t.patientId?.let(onOpen) }
+                            .padding(horizontal = 13.dp, vertical = 8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = RoundedCornerShape(7.dp), color = bg, modifier = Modifier.width(34.dp).height(26.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(t.bed, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = fg)
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("${t.name}", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    t.item, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            TextButton(
+                                onClick = { onComplete(t.id) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text("完成", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = fg)
+                            }
+                        }
                     }
                 }
             }
