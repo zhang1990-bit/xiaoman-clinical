@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,8 @@ fun XiaomanRoot(graph: AppGraph) {
     var tab by rememberSaveable { mutableStateOf(Tab.CHAT) }
     var moreSub by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingPatient by rememberSaveable { mutableStateOf<String?>(null) }
+    // 各 Tab 的滚动位置/展开状态记在各自槽位里：切走再回来，位置还在
+    val tabStates = rememberSaveableStateHolder()
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     // 返回手势逐级退：子页 → 更多 → 聊天 → 桌面
@@ -85,16 +88,22 @@ fun XiaomanRoot(graph: AppGraph) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             when (tab) {
-                Tab.CHAT -> ChatScreen(graph, onOpenSettings = { tab = Tab.MORE; moreSub = "settings" })
-                Tab.WORKBENCH -> WorkbenchScreen(graph) { id ->
-                    pendingPatient = id
-                    tab = Tab.PATIENTS
+                Tab.CHAT -> tabStates.SaveableStateProvider("chat") {
+                    ChatScreen(graph, onOpenSettings = { tab = Tab.MORE; moreSub = "settings" })
                 }
-                Tab.PATIENTS -> PatientScreen(
-                    graph,
-                    initialPatientId = pendingPatient,
-                    onConsumed = { pendingPatient = null },
-                )
+                Tab.WORKBENCH -> tabStates.SaveableStateProvider("bench") {
+                    WorkbenchScreen(graph) { id ->
+                        pendingPatient = id
+                        tab = Tab.PATIENTS
+                    }
+                }
+                Tab.PATIENTS -> tabStates.SaveableStateProvider("patients") {
+                    PatientScreen(
+                        graph,
+                        initialPatientId = pendingPatient,
+                        onConsumed = { pendingPatient = null },
+                    )
+                }
                 Tab.MORE -> when (moreSub) {
                     null -> MoreScreen(graph) { moreSub = it }
                     "skills" -> SubPage("技能", { moreSub = null }) { SkillsScreen(graph) }

@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,7 +36,7 @@ fun WorkbenchScreen(graph: AppGraph, onOpenPatient: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("workbench", Context.MODE_PRIVATE) }
     var collapsed by remember { mutableStateOf(prefs.getStringSet("collapsed", emptySet())?.toSet().orEmpty()) }
-    val expandedKinds = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    var expandedKinds by rememberSaveable { mutableStateOf(emptySet<String>()) }
     var patients by remember { mutableStateOf<List<Patient>>(emptyList()) }
     var tasks by remember { mutableStateOf<List<dev.xiaoman.api.CareTask>>(emptyList()) }
     LaunchedEffect(Unit) {
@@ -74,8 +75,10 @@ fun WorkbenchScreen(graph: AppGraph, onOpenPatient: (String) -> Unit) {
                         today = today,
                         collapsed = kind.name in collapsed,
                         onToggle = { toggle(kind) },
-                        expanded = expandedKinds[kind.name] == true,
-                        onExpandToggle = { expandedKinds[kind.name] = !(expandedKinds[kind.name] ?: false) },
+                        expanded = kind.name in expandedKinds,
+                        onExpandToggle = {
+                            expandedKinds = if (kind.name in expandedKinds) expandedKinds - kind.name else expandedKinds + kind.name
+                        },
                         onOpen = onOpenPatient,
                     )
                 }
